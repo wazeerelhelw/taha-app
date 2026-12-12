@@ -76,9 +76,7 @@ com.abutaha.sweets
 - لبدء بناء المشروع في أي وقت:
   ```powershell
   .\gradlew.bat assembleDebug
-  ```
-- لفتح المشروع في **Android Studio**:
-  افتح المجلد `e:\Ahmad Faizan UI-UX\Abu-Taha-App` مباشرة كـ Android Studio Project.
+
 
 
 ## معاينة إتمام الطلب
