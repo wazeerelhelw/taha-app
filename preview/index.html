@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حلويات أبو طه · معاينة إتمام الطلب</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5ead9;color:#2d2016;font:16px system-ui,sans-serif}
+header{background:#492b1a;color:#fff7e9;padding:22px max(20px,calc((100% - 540px)/2));white-space:nowrap;font-weight:700}
+main{max-width:580px;padding:24px 20px 40px;margin:auto}h1{font:700 32px Georgia,serif;margin:0 0 8px}
+p{line-height:1.5}.muted{color:#69533e;margin:0 0 24px}section,fieldset{background:#fffaf4;border:1px solid #e2d1bb;border-radius:16px;padding:16px;margin:0 0 16px}
+legend{font-weight:700}label:not(.option){display:grid;gap:6px;font-size:.9rem;font-weight:600;margin-bottom:12px}
+input:not([type=radio]),textarea{font:inherit;border:1px solid #ac947c;border-radius:8px;padding:10px;width:100%;color:inherit;background:white}
+.option{display:inline-flex;align-items:center;gap:5px;margin:0 0 8px 15px}input[type=radio]{accent-color:#8c541e}
+.line{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px}.total{border-top:1px solid #e2d1bb;padding-top:10px;margin-bottom:0}
+button{font:700 1rem system-ui;border:0;background:#8c541e;color:white;border-radius:24px;padding:13px 20px;cursor:pointer;width:100%}
+button:disabled{background:#665e55;cursor:default}a{color:#704415}footer{margin-top:22px;text-align:center}[hidden]{display:none!important}
+:focus-visible{outline:3px solid #704415;outline-offset:3px}
+</style>
+</head>
+<body>
+<header>حلويات أبو طه</header>
+<main>
+<h1 id="title">إتمام الطلب</h1>
+<p class="muted">معاينة المتصفح · الطلبات هنا تجريبية.</p>
+<form id="checkout">
+<fieldset>
+<legend>طريقة الاستلام</legend>
+<label class="option"><input type="radio" name="method" value="delivery" checked>التوصيل</label>
+<label class="option"><input type="radio" name="method" value="pickup">استلام من فرع ميدان الجيزة</label>
+<label id="address-row">عنوان التوصيل<input id="address" value="ميدان الجيزة، الجيزة" required autocomplete="street-address"></label>
+</fieldset>
+<fieldset>
+<legend>بيانات التواصل</legend>
+<label>الاسم<input id="name" value="عميل تجريبي" required autocomplete="name"></label>
+<label>رقم الهاتف<input id="phone" type="tel" dir="ltr" value="+20 100 123 4567" required autocomplete="tel"></label>
+<label>ملاحظات الطلب<textarea id="notes" rows="2"></textarea></label>
+</fieldset>
+<fieldset>
+<legend>طريقة الدفع</legend>
+<label class="option"><input type="radio" checked name="payment">الدفع نقداً عند الاستلام</label>
+</fieldset>
+<section aria-label="ملخص الطلب">
+<p class="line"><span>كنافة وبقلاوة وبسبوسة</span><strong>١٬٠٣٠ ج.م.</strong></p>
+<p class="line"><span>التوصيل</span><span id="fee">٤٠ ج.م.</span></p>
+<p class="line total"><strong>الإجمالي</strong><strong id="total" aria-live="polite">١٬٠٧٠ ج.م.</strong></p>
+</section>
+<button type="submit">تأكيد الطلب التجريبي</button>
+</form>
+<section id="confirmation" hidden aria-live="polite">
+<p id="receipt"></p>
+<p id="fulfillment"></p>
+<button id="tracking" type="button">عرض حالة الطلب</button>
+<p id="status" hidden>تم حفظ الطلب التجريبي.</p>
+<p><a href="./">بدء طلب تجريبي جديد</a></p>
+</section>
+<footer><a href="../app/build/outputs/apk/debug/app-debug.apk">تنزيل تطبيق أندرويد</a></footer>
+</main>
+<script>
+const form = document.querySelector('#checkout');
+const address = document.querySelector('#address');
+const phone = document.querySelector('#phone');
+const total = document.querySelector('#total');
+const currency = amount => amount.toLocaleString('ar-EG') + ' ج.م.';
+function updateFulfillment() {
+  const pickup = new FormData(form).get('method') === 'pickup';
+  const fee = pickup ? 0 : 40;
+  address.required = !pickup;
+  document.querySelector('#address-row').hidden = pickup;
+  document.querySelector('#fee').textContent = currency(fee);
+  total.textContent = currency(1030 + fee);
+  return pickup;
+}
+form.addEventListener('change', updateFulfillment);
+phone.addEventListener('input', () => phone.setCustomValidity(''));
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!/^\+?[\d -]+$/.test(phone.value) || !/^\d{10,15}$/.test(phone.value.replace(/\D/g, ''))) {
+    phone.setCustomValidity('أدخل رقم هاتف من ١٠ إلى ١٥ رقماً.');
+    phone.reportValidity();
+    return;
+  }
+  const pickup = updateFulfillment();
+  const orderNumber = 'TEST-' + Date.now().toString().slice(-8);
+  document.querySelector('#title').textContent = 'تم حفظ الطلب التجريبي';
+  document.querySelector('#receipt').textContent = 'رقم الطلب ' + orderNumber + ' · ' + total.textContent;
+  document.querySelector('#fulfillment').textContent = pickup ? 'استلام من فرع ميدان الجيزة' : 'التوصيل إلى ' + address.value.trim();
+  form.hidden = true;
+  document.querySelector('#confirmation').hidden = false;
+  document.querySelector('#tracking').focus();
+});
+document.querySelector('#tracking').addEventListener('click', () => {
+  document.querySelector('#status').hidden = false;
+});
+updateFulfillment();
+</script>
+</body>
+</html>
+
