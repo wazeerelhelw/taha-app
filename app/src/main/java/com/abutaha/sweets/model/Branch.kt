@@ -11,8 +11,8 @@ data class Branch(
     val workingHoursAr: String,
     val workingHoursEn: String,
     val phone: String,
-    val imageRes: Int,
-    val latitude: Double = 30.0131,
-    val longitude: Double = 31.2089
+    val imageRes: Int? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 

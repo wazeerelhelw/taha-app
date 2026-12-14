@@ -1,5 +1,6 @@
 package com.abutaha.sweets.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -30,10 +31,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abutaha.sweets.data.SampleData
+import com.abutaha.sweets.data.StorefrontApi
 import com.abutaha.sweets.data.UserSession
 import com.abutaha.sweets.model.Branch
 import com.abutaha.sweets.ui.components.AppTopBar
 import com.abutaha.sweets.ui.theme.*
+import java.io.IOException
+import org.json.JSONException
 
 @Composable
 fun BranchesScreen(
@@ -42,9 +46,39 @@ fun BranchesScreen(
     val context = LocalContext.current
     val isArabic = UserSession.IS_ARABIC
     var selectedCity by remember { mutableStateOf("الجيزة") }
+    var branches by remember {
+        mutableStateOf(if (StorefrontApi.isConfigured) emptyList() else SampleData.branches)
+    }
+    var loading by remember { mutableStateOf(StorefrontApi.isConfigured) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
 
-    val filteredBranches = SampleData.branches.filter {
+    LaunchedEffect(attempt) {
+        if (StorefrontApi.isConfigured) {
+            loading = true
+            loadFailed = false
+            try {
+                branches = StorefrontApi.branches()
+            } catch (_: IOException) {
+                loadFailed = true
+            } catch (_: JSONException) {
+                loadFailed = true
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    val filteredBranches = branches.filter {
         if (selectedCity == "الكل") true else it.cityAr == selectedCity
+    }
+
+    fun openBranchAction(intent: Intent) {
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "لا يوجد تطبيق متاح لتنفيذ هذا الإجراء", Toast.LENGTH_SHORT).show()
+        }
     }
 
     Scaffold(
@@ -97,20 +131,35 @@ fun BranchesScreen(
                 }
             }
 
-            // Branch Cards
+            when {
+                loading -> item { CircularProgressIndicator(Modifier.padding(12.dp)) }
+                loadFailed -> item {
+                    Text("تعذر تحميل الفروع")
+                    TextButton(onClick = { attempt++ }) { Text("إعادة المحاولة") }
+                }
+                filteredBranches.isEmpty() -> item { Text("لا توجد فروع في هذه المنطقة") }
+            }
+
             items(filteredBranches, key = { it.id }) { branch ->
+                val phone = branch.phone.trim()
+                val canCall = phone.matches(Regex("\\+?[0-9][0-9 ()-]{2,24}"))
+                val coordinates = if (branch.latitude != null && branch.longitude != null) {
+                    "${branch.latitude},${branch.longitude}"
+                } else {
+                    null
+                }
                 BranchCard(
                     branch = branch,
                     isArabic = isArabic,
-                    onCallClick = {
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${branch.phone}"))
-                        context.startActivity(intent)
-                    },
-                    onDirectionsClick = {
-                        val gmmIntentUri = Uri.parse("geo:${branch.latitude},${branch.longitude}?q=${Uri.encode(branch.nameAr)}")
-                        val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
-                        context.startActivity(mapIntent)
-                    }
+                    onCallClick = if (canCall) {
+                        { openBranchAction(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null))) }
+                    } else null,
+                    onDirectionsClick = if (coordinates != null) {
+                        {
+                            val destination = Uri.encode("$coordinates(${branch.nameAr})")
+                            openBranchAction(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$coordinates?q=$destination")))
+                        }
+                    } else null
                 )
             }
         }
@@ -121,8 +170,8 @@ fun BranchesScreen(
 fun BranchCard(
     branch: Branch,
     isArabic: Boolean,
-    onCallClick: () -> Unit,
-    onDirectionsClick: () -> Unit
+    onCallClick: (() -> Unit)?,
+    onDirectionsClick: (() -> Unit)?
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -136,7 +185,7 @@ fun BranchCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Storefront Image
-                Image(
+                if (branch.imageRes != null) Image(
                     painter = painterResource(id = branch.imageRes),
                     contentDescription = branch.nameAr,
                     modifier = Modifier
@@ -145,7 +194,7 @@ fun BranchCard(
                     contentScale = ContentScale.Crop
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                if (branch.imageRes != null) Spacer(modifier = Modifier.width(12.dp))
 
                 // Branch Details
                 Column(
@@ -210,7 +259,7 @@ fun BranchCard(
                         .height(36.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .border(1.dp, GoldPrimary, RoundedCornerShape(18.dp))
-                        .clickable { onCallClick() },
+                        .clickable(enabled = onCallClick != null) { onCallClick?.invoke() },
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -238,8 +287,8 @@ fun BranchCard(
                         .weight(1f)
                         .height(36.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(GoldPrimary)
-                        .clickable { onDirectionsClick() },
+                        .background(if (onDirectionsClick != null) GoldPrimary else TextMuted)
+                        .clickable(enabled = onDirectionsClick != null) { onDirectionsClick?.invoke() },
                     contentAlignment = Alignment.Center
                 ) {
                     Row(

@@ -1,7 +1,18 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val storefrontApiOrigin = providers.gradleProperty("storefrontApiOrigin").orNull.orEmpty()
+if (storefrontApiOrigin.isNotEmpty()) {
+    val origin = URI(storefrontApiOrigin)
+    require(origin.scheme == "https" && origin.host != null && origin.rawUserInfo == null &&
+        origin.rawPath in listOf("", "/") && origin.rawQuery == null && origin.rawFragment == null &&
+        storefrontApiOrigin.matches(Regex("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?"))
+    ) { "storefrontApiOrigin must be an HTTPS origin without credentials, path, query, or fragment." }
 }
 
 android {
@@ -14,6 +25,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "STOREFRONT_API_ORIGIN", "\"${storefrontApiOrigin.trimEnd('/')}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -42,6 +54,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
